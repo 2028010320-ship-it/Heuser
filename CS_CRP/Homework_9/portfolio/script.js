@@ -1,0 +1,1 @@
+document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll(".project-card").forEach(card=>{card.addEventListener("click",event=>{if(event.target.closest("a"))return;card.classList.toggle("flipped")})});document.querySelectorAll(".object").forEach((item,index)=>{item.style.animationDelay=(index*.18)+"s"});});
