@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, render_template, send_from_directory
+from flask import Flask, jsonify, redirect, send_from_directory
 import os
 import time
 import requests
@@ -18,6 +18,10 @@ def home_assets(filename):
 
 @app.get("/game")
 def game():
+    return redirect("/game/")
+
+@app.get("/game/")
+def game_page():
     return send_from_directory(os.path.join(BASE, "game"), "index.html")
 
 @app.get("/game/<path:filename>")
@@ -26,6 +30,10 @@ def game_assets(filename):
 
 @app.get("/portfolio")
 def portfolio():
+    return redirect("/portfolio/")
+
+@app.get("/portfolio/")
+def portfolio_page():
     return send_from_directory(os.path.join(BASE, "portfolio"), "index.html")
 
 @app.get("/portfolio/<path:filename>")
@@ -34,6 +42,10 @@ def portfolio_assets(filename):
 
 @app.get("/api")
 def api_page():
+    return redirect("/api/")
+
+@app.get("/api/")
+def api_index():
     return send_from_directory(os.path.join(BASE, "api"), "index.html")
 
 @app.get("/api/<path:filename>")
