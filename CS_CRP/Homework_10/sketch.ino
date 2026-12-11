@@ -14,6 +14,7 @@ const int STEPS = 45;
 
 Servo joints[4];
 int currentAngles[4] = {90, 90, 90, 90};
+uint8_t currentMood[3] = {30, 180, 90};
 
 struct Pose { int angle[4]; uint8_t colour[3]; const char* label; };
 const Pose homePose = {{90, 90, 90, 90}, {30, 180, 90}, "HOME"};
@@ -30,11 +31,16 @@ int clampAngle(int angle) { return constrain(angle, SERVO_MIN_ANGLE, SERVO_MAX_A
 float easeInOut(float t) { return t * t * (3.0f - 2.0f * t); }
 
 void setMood(const uint8_t colour[3]) {
-  for (int channel = 0; channel < 3; channel++) analogWrite(RGB_PINS[channel], colour[channel]);
+  for (int channel = 0; channel < 3; channel++) {
+    currentMood[channel] = colour[channel];
+    analogWrite(RGB_PINS[channel], currentMood[channel]);
+  }
 }
 
 void moveToPose(const Pose& pose) {
   int start[4], target[4];
+  uint8_t startMood[3];
+  for (int channel = 0; channel < 3; channel++) startMood[channel] = currentMood[channel];
   Serial.print("Routine step: "); Serial.println(pose.label);
   for (int joint = 0; joint < 4; joint++) {
     start[joint] = currentAngles[joint];
@@ -48,7 +54,12 @@ void moveToPose(const Pose& pose) {
       int angle = (int)round(start[joint] + (target[joint] - start[joint]) * eased);
       joints[joint].write(angle);
     }
-    setMood(pose.colour);
+    uint8_t blendedMood[3];
+    for (int channel = 0; channel < 3; channel++) {
+      blendedMood[channel] = (uint8_t)round(startMood[channel] +
+          (pose.colour[channel] - startMood[channel]) * eased);
+    }
+    setMood(blendedMood);
     delay(STEP_DELAY_MS);
   }
   for (int joint = 0; joint < 4; joint++) currentAngles[joint] = target[joint];
