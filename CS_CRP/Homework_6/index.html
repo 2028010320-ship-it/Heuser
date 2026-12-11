@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a2d">
+  <title>Treasure Catcher</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Treasure Catcher home">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span>TREASURE <b>CATCHER</b></span>
+      </a>
+      <div class="top-actions">
+        <button class="icon-btn" id="muteBtn" type="button" aria-label="Turn sound off" title="Mute sound">♫</button>
+        <button class="icon-btn" id="resetDataBtn" type="button" title="Reset saved data">↺</button>
+      </div>
+    </header>
+    <section class="intro">
+      <p class="eyebrow">A LITTLE ARCADE ADVENTURE</p>
+      <h1>Catch the <span>gold.</span><br> Dodge the trouble.</h1>
+      <p class="subtitle">Slide your basket under the falling treasure. Keep an eye out for bombs!</p>
+    </section>
+    <section class="game-card" aria-label="Treasure Catcher game">
+      <div class="hud">
+        <div class="stat"><span class="stat-label">SCORE</span><strong id="score">0</strong></div>
+        <div class="stat"><span class="stat-label">BEST</span><strong id="best">0</strong></div>
+        <div class="stat"><span class="stat-label">LIVES</span><strong id="lives">♥ ♥ ♥</strong></div>
+      </div>
+      <div class="stage-wrap">
+        <canvas id="gameCanvas" width="800" height="480" aria-label="Game area. Use left and right arrow keys or A and D to move the basket."></canvas>
+        <div class="overlay" id="overlay">
+          <div class="overlay-panel">
+            <div class="panel-icon" id="panelIcon">✦</div>
+            <p class="eyebrow" id="panelEyebrow">READY, TREASURE HUNTER?</p>
+            <h2 id="panelTitle">Let's collect<br>some gold.</h2>
+            <p class="panel-copy" id="panelCopy">Catch coins and avoid bombs. You have three lives.</p>
+            <button class="primary-btn" id="mainBtn" type="button">Start game <span>→</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="game-controls">
+        <span class="control-hint"><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move</span>
+        <div class="control-buttons">
+          <button class="secondary-btn" id="pauseBtn" type="button" disabled>Ⅱ Pause</button>
+          <button class="secondary-btn" id="restartBtn" type="button">↻ Restart</button>
+        </div>
+      </div>
+    </section>
+    <section class="tips-row">
+      <article class="tip"><span class="tip-symbol coin-symbol">●</span><div><b>Gold coin</b><p>+10 points</p></div></article>
+      <article class="tip"><span class="tip-symbol bomb-symbol">✹</span><div><b>Bomb</b><p>Lose one life</p></div></article>
+      <article class="tip"><span class="tip-symbol heart-symbol">♥</span><div><b>Three lives</b><p>Make every catch count</p></div></article>
+    </section>
+    <footer>MADE FOR FUN <span>✦</span> NO DOWNLOADS. JUST PLAY.</footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
