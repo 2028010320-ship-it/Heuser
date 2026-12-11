@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "author": "Servo Studio",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-servo", "id": "base", "top": -120, "left": 300, "attrs": {} },
+    { "type": "wokwi-servo", "id": "shoulder", "top": 0, "left": 300, "attrs": {} },
+    { "type": "wokwi-servo", "id": "elbow", "top": 120, "left": 300, "attrs": {} },
+    { "type": "wokwi-servo", "id": "wrist", "top": 240, "left": 300, "attrs": {} },
+    { "type": "wokwi-rgb-led", "id": "rgb", "top": 400, "left": 300, "attrs": { "common": "cathode" } },
+    { "type": "wokwi-resistor", "id": "r-red", "top": 370, "left": 430, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r-green", "top": 410, "left": 430, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r-blue", "top": 450, "left": 430, "attrs": { "value": "220" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ], [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "esp:18", "base:PWM", "green", [] ], [ "esp:19", "shoulder:PWM", "green", [] ],
+    [ "esp:21", "elbow:PWM", "green", [] ], [ "esp:22", "wrist:PWM", "green", [] ],
+    [ "esp:5V", "base:V+", "red", [] ], [ "esp:GND.1", "base:GND", "black", [] ],
+    [ "esp:5V", "shoulder:V+", "red", [] ], [ "esp:GND.1", "shoulder:GND", "black", [] ],
+    [ "esp:5V", "elbow:V+", "red", [] ], [ "esp:GND.1", "elbow:GND", "black", [] ],
+    [ "esp:5V", "wrist:V+", "red", [] ], [ "esp:GND.1", "wrist:GND", "black", [] ],
+    [ "esp:25", "r-red:1", "red", [] ], [ "r-red:2", "rgb:R", "red", [] ],
+    [ "esp:26", "r-green:1", "green", [] ], [ "r-green:2", "rgb:G", "green", [] ],
+    [ "esp:33", "r-blue:1", "blue", [] ], [ "r-blue:2", "rgb:B", "blue", [] ],
+    [ "rgb:COM", "esp:GND.1", "black", [] ]
+  ],
+  "dependencies": {}
+}

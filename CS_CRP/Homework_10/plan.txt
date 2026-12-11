@@ -1,0 +1,34 @@
+Homework 10 — Project Plan
+Project: Project 3 — Smooth 4-Joint Robotic Arm and Colour Choreographer
+Technology: PWM only
+
+Wokwi parts:
+- ESP32 DevKit V1
+- 4 servo motors
+- 1 common-cathode RGB LED
+- 3 × 220 ohm resistors
+- Virtual wires
+
+Pin table:
+- GPIO 18 -> Base servo PWM
+- GPIO 19 -> Shoulder servo PWM
+- GPIO 21 -> Elbow servo PWM
+- GPIO 22 -> Wrist servo PWM
+- GPIO 25 -> RGB red channel (through 220 ohm resistor)
+- GPIO 26 -> RGB green channel (through 220 ohm resistor)
+- GPIO 33 -> RGB blue channel (through 220 ohm resistor)
+- ESP32 GND -> all servo GND pins and RGB LED common cathode
+- ESP32 5V/VIN -> servo V+ pins
+
+Project idea:
+Servo Studio choreographs four independent servo joints to imitate a small robotic arm. Instead of jumping directly between angles, the sketch interpolates each movement with an ease-in/ease-out curve so the arm accelerates and slows down smoothly. Three PWM colour channels blend an RGB mood light in sync with pick-and-place, wave, and dance routines. Serial Monitor messages report the current routine and target angles as proof that the sequence is running.
+
+Milestones:
+1. Wire the four servos and RGB LED, then confirm safe neutral positions and PWM output.
+2. Implement smooth interpolation and test each joint independently, including angle limits.
+3. Add coordinated routines, synchronized RGB colour transitions, Serial Monitor proof, and final comments.
+
+Safety/design notes:
+- PWM is the single project technology; no sensors, Wi-Fi, or other communication technology is included.
+- The RGB LED is common-cathode and each colour channel has its own current-limiting resistor.
+- Servo power and ground are shared in the simulator. In real hardware, use a suitable external 5V servo supply with a common ground.

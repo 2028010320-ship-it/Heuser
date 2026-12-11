@@ -71,6 +71,18 @@ def trivia_data():
     except requests.RequestException:
         return jsonify({"error": "Trivia service is temporarily unavailable."}), 502
 
+@app.get("/embedded")
+def embedded():
+    return redirect("/embedded/")
+
+@app.get("/embedded/")
+def embedded_page():
+    return send_from_directory(os.path.join(BASE, "embedded"), "index.html")
+
+@app.get("/embedded/<path:filename>")
+def embedded_assets(filename):
+    return send_from_directory(os.path.join(BASE, "embedded"), filename)
+
 @app.errorhandler(404)
 def not_found(error):
     return """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lost in space</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#17152b;color:#fff2d8;font:18px system-ui;text-align:center}.box{padding:35px}h1{font-size:70px;color:#d7f36a;margin:0}a{color:#ff705d}</style></head><body><div class="box"><h1>404</h1><p>Looks like this page drifted out of orbit.</p><a href="/">Return to the home hub</a></div></body></html>""", 404
