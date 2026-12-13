@@ -1,115 +1,184 @@
-/*
-  Servo Studio — Homework 10
-  Technology: PWM only
-  Four eased servo joints + synchronized RGB mood lighting.
-*/
-#include <ESP32Servo.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <Adafruit_MPU6050.h>
+#include <Adafruit_Sensor.h>
+#include <RTClib.h>
+#include <LiquidCrystal_I2C.h>
+#include <math.h>
 
-const uint8_t SERVO_PINS[4] = {18, 19, 21, 22};
-const uint8_t RGB_PINS[3] = {25, 26, 33};
-const int SERVO_MIN_ANGLE = 10;
-const int SERVO_MAX_ANGLE = 170;
-const int STEP_DELAY_MS = 18;
-const int STEPS = 45;
+// Shared I2C bus pins and device addresses.
+#define SDA_PIN 21
+#define SCL_PIN 22
+#define OLED_ADDRESS 0x3C
+#define MPU_ADDRESS  0x69
+#define LCD_ADDRESS  0x27
 
-Servo joints[4];
-int currentAngles[4] = {90, 90, 90, 90};
-uint8_t currentMood[3] = {30, 180, 90};
+Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+Adafruit_MPU6050 mpu;
+RTC_DS1307 rtc;
+LiquidCrystal_I2C lcd(LCD_ADDRESS, 16, 2);
 
-struct Pose { int angle[4]; uint8_t colour[3]; const char* label; };
-const Pose homePose = {{90, 90, 90, 90}, {30, 180, 90}, "HOME"};
-const Pose pickPose = {{55, 120, 145, 65}, {255, 90, 20}, "PICK"};
-const Pose carryPose = {{115, 80, 105, 120}, {40, 120, 255}, "CARRY"};
-const Pose placePose = {{135, 115, 55, 80}, {40, 220, 100}, "PLACE"};
-const Pose wavePose = {{90, 70, 115, 45}, {180, 40, 255}, "WAVE"};
-const Pose danceA = {{45, 135, 70, 150}, {255, 30, 100}, "DANCE A"};
-const Pose danceB = {{135, 65, 145, 35}, {30, 180, 255}, "DANCE B"};
+float roll = 0;
+float pitch = 0;
+float graph[100];
+int graphIndex = 0;
+unsigned long lastUpdate = 0;
 
-int clampAngle(int angle) { return constrain(angle, SERVO_MIN_ANGLE, SERVO_MAX_ANGLE); }
-
-// Smoothstep easing slows each joint at the start and end of a movement.
-float easeInOut(float t) { return t * t * (3.0f - 2.0f * t); }
-
-void setMood(const uint8_t colour[3]) {
-  for (int channel = 0; channel < 3; channel++) {
-    currentMood[channel] = colour[channel];
-    analogWrite(RGB_PINS[channel], currentMood[channel]);
-  }
-}
-
-void moveToPose(const Pose& pose) {
-  int start[4], target[4];
-  uint8_t startMood[3];
-  for (int channel = 0; channel < 3; channel++) startMood[channel] = currentMood[channel];
-  Serial.print("Routine step: "); Serial.println(pose.label);
-  for (int joint = 0; joint < 4; joint++) {
-    start[joint] = currentAngles[joint];
-    target[joint] = clampAngle(pose.angle[joint]);
-  }
-  // All four joints receive coordinated PWM updates on each eased step.
-  for (int step = 0; step <= STEPS; step++) {
-    float t = (float)step / (float)STEPS;
-    float eased = easeInOut(t);
-    for (int joint = 0; joint < 4; joint++) {
-      int angle = (int)round(start[joint] + (target[joint] - start[joint]) * eased);
-      joints[joint].write(angle);
+// Scan every standard 7-bit I2C address at startup.
+void scanI2C() {
+  Serial.println("\n--- I2C DEVICE SCANNER ---");
+  for (byte address = 1; address < 127; address++) {
+    Wire.beginTransmission(address);
+    if (Wire.endTransmission() == 0) {
+      Serial.print("Device found at 0x");
+      Serial.println(address, HEX);
     }
-    uint8_t blendedMood[3];
-    for (int channel = 0; channel < 3; channel++) {
-      blendedMood[channel] = (uint8_t)round(startMood[channel] +
-          (pose.colour[channel] - startMood[channel]) * eased);
-    }
-    setMood(blendedMood);
-    delay(STEP_DELAY_MS);
   }
-  for (int joint = 0; joint < 4; joint++) currentAngles[joint] = target[joint];
-  Serial.print("Angles [base, shoulder, elbow, wrist]: ");
-  for (int joint = 0; joint < 4; joint++) {
-    Serial.print(currentAngles[joint]);
-    if (joint < 3) Serial.print(", ");
-  }
-  Serial.println(" degrees");
+  Serial.println("--- SCAN COMPLETE ---\n");
 }
 
-void runPickAndPlace() {
-  Serial.println("\n=== PICK AND PLACE ===");
-  moveToPose(homePose); moveToPose(pickPose); moveToPose(carryPose);
-  moveToPose(placePose); moveToPose(homePose);
+// Draw live roll/pitch values and a rolling roll-angle graph.
+void drawOLED() {
+  oled.clearDisplay();
+  oled.setTextColor(SSD1306_WHITE);
+  oled.setTextSize(1);
+  oled.setCursor(0, 0);
+  oled.println("SMART ROOM MONITOR");
+  oled.drawLine(0, 11, 127, 11, SSD1306_WHITE);
+
+  oled.setCursor(0, 15);
+  oled.print("Roll: ");
+  oled.print(roll, 1);
+  oled.println(" deg");
+
+  oled.setCursor(0, 27);
+  oled.print("Pitch: ");
+  oled.print(pitch, 1);
+  oled.println(" deg");
+
+  oled.drawLine(0, 40, 127, 40, SSD1306_WHITE);
+  oled.setCursor(0, 43);
+  oled.println("Roll movement:");
+
+  for (int i = 1; i < 100; i++) {
+    int previous = (graphIndex + i - 1) % 100;
+    int current = (graphIndex + i) % 100;
+    int y1 = 60 - (int)(graph[previous] / 3.0);
+    int y2 = 60 - (int)(graph[current] / 3.0);
+    y1 = constrain(y1, 49, 63);
+    y2 = constrain(y2, 49, 63);
+    oled.drawLine(i - 1, y1, i, y2, SSD1306_WHITE);
+  }
+  oled.display();
 }
-void runWave() {
-  Serial.println("\n=== WRIST WAVE ===");
-  moveToPose(wavePose);
-  const Pose waveLeft = {{90, 70, 115, 25}, {40, 210, 255}, "WAVE LEFT"};
-  const Pose waveRight = {{90, 70, 115, 155}, {255, 80, 40}, "WAVE RIGHT"};
-  moveToPose(waveLeft); moveToPose(waveRight); moveToPose(waveLeft); moveToPose(homePose);
-}
-void runDance() {
-  Serial.println("\n=== FOUR-JOINT DANCE ===");
-  moveToPose(danceA); moveToPose(danceB); moveToPose(danceA);
-  moveToPose(danceB); moveToPose(homePose);
+
+// Display the DS1307 time and date on the I2C LCD.
+void updateLCD() {
+  DateTime now = rtc.now();
+
+  lcd.setCursor(0, 0);
+  lcd.print("Time ");
+  if (now.hour() < 10) lcd.print("0");
+  lcd.print(now.hour());
+  lcd.print(":");
+  if (now.minute() < 10) lcd.print("0");
+  lcd.print(now.minute());
+  lcd.print(":");
+  if (now.second() < 10) lcd.print("0");
+  lcd.print(now.second());
+  lcd.print("  ");
+
+  lcd.setCursor(0, 1);
+  lcd.print("Date ");
+  if (now.day() < 10) lcd.print("0");
+  lcd.print(now.day());
+  lcd.print("/");
+  if (now.month() < 10) lcd.print("0");
+  lcd.print(now.month());
+  lcd.print("/");
+  lcd.print(now.year());
 }
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("\nSERVO STUDIO — PWM ROBOTIC ARM");
-  Serial.println("Technology: PWM only | 4 servo joints + RGB mood LED");
-  ESP32PWM::allocateTimer(0); ESP32PWM::allocateTimer(1);
-  ESP32PWM::allocateTimer(2); ESP32PWM::allocateTimer(3);
-  for (int joint = 0; joint < 4; joint++) {
-    joints[joint].setPeriodHertz(50);
-    joints[joint].attach(SERVO_PINS[joint], 500, 2400);
-    joints[joint].write(currentAngles[joint]);
+  Wire.begin(SDA_PIN, SCL_PIN);
+
+  Serial.println("\nSMART ROOM MONITOR");
+  Serial.println("Starting system...");
+  scanI2C();
+
+  if (!oled.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS)) {
+    Serial.println("ERROR: OLED not detected!");
+    while (true) delay(10);
   }
-  for (int channel = 0; channel < 3; channel++) {
-    pinMode(RGB_PINS[channel], OUTPUT);
-    analogWrite(RGB_PINS[channel], 0);
+
+  oled.clearDisplay();
+  oled.setTextSize(1);
+  oled.setTextColor(SSD1306_WHITE);
+  oled.setCursor(0, 20);
+  oled.println("SMART ROOM");
+  oled.println("MONITOR STARTING");
+  oled.display();
+
+  if (!mpu.begin(MPU_ADDRESS, &Wire)) {
+    Serial.println("ERROR: MPU6050 not detected!");
+    while (true) delay(10);
   }
-  setMood(homePose.colour);
-  delay(700);
-  Serial.println("All joints centered. Starting choreography.");
-}
-void loop() {
-  runPickAndPlace(); runWave(); runDance();
-  Serial.println("\nCycle complete — repeating in 1 second.\n");
+  Serial.println("MPU6050 connected at 0x69");
+  mpu.setAccelerometerRange(MPU6050_RANGE_4_G);
+  mpu.setGyroRange(MPU6050_RANGE_500_DEG);
+  mpu.setFilterBandwidth(MPU6050_BAND_21_HZ);
+
+  lcd.init();
+  lcd.backlight();
+  lcd.clear();
+
+  if (!rtc.begin()) {
+    Serial.println("ERROR: RTC not detected!");
+    while (true) delay(10);
+  }
+  if (!rtc.isrunning()) {
+    rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
+  }
+
+  for (int i = 0; i < 100; i++) graph[i] = 0;
+
+  Serial.println("OLED connected at 0x3C");
+  Serial.println("LCD connected at 0x27");
+  Serial.println("DS1307 connected at 0x68");
+  Serial.println("All systems initialized!");
   delay(1000);
+}
+
+void loop() {
+  if (millis() - lastUpdate >= 500) {
+    lastUpdate = millis();
+
+    sensors_event_t accel;
+    sensors_event_t gyro;
+    sensors_event_t temp;
+    mpu.getEvent(&accel, &gyro, &temp);
+
+    roll = atan2(accel.acceleration.y,
+                 accel.acceleration.z) * 180.0 / PI;
+    pitch = atan2(-accel.acceleration.x,
+                  sqrt(accel.acceleration.y * accel.acceleration.y +
+                       accel.acceleration.z * accel.acceleration.z))
+            * 180.0 / PI;
+
+    graph[graphIndex] = roll;
+    graphIndex = (graphIndex + 1) % 100;
+
+    drawOLED();
+    updateLCD();
+
+    Serial.print("Roll: ");
+    Serial.print(roll, 2);
+    Serial.print(" | Pitch: ");
+    Serial.print(pitch, 2);
+    Serial.print(" | Temperature: ");
+    Serial.print(temp.temperature, 1);
+    Serial.println(" C");
+  }
 }
